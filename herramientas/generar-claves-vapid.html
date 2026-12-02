@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generar claves VAPID</title>
+<style>body{font:16px system-ui;max-width:640px;margin:2rem auto;padding:0 1rem}textarea{width:100%;font:13px monospace;padding:8px;box-sizing:border-box}button{padding:12px 18px;font-size:16px}.p{color:#b91c1c}</style></head>
+<body>
+<h1>Generador de claves VAPID</h1>
+<p>Se genera <b>en tu navegador</b>; nada sale de tu computadora. Abrí este archivo directamente (doble clic).</p>
+<button id="g">Generar claves</button>
+<h3>Clave pública</h3><p>Va en <code>src/lib/config.ts</code> (VAPID_PUBLIC_KEY) y como secreto <code>VAPID_PUBLIC_KEY</code> en Supabase.</p>
+<textarea id="pub" rows="3" readonly></textarea>
+<h3 class="p">Clave privada</h3><p class="p">SECRETA. Solo como secreto <code>VAPID_PRIVATE_KEY</code> en Supabase. No la subas a GitHub ni se la pases a nadie.</p>
+<textarea id="priv" rows="2" readonly></textarea>
+<script>
+const dec=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+const enc=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+document.getElementById('g').onclick=async()=>{
+  const k=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  const j=await crypto.subtle.exportKey('jwk',k.privateKey);
+  const pub=new Uint8Array(65);pub[0]=4;pub.set(dec(j.x),1);pub.set(dec(j.y),33);
+  document.getElementById('pub').value=enc(pub);document.getElementById('priv').value=j.d;
+};
+</script></body></html>

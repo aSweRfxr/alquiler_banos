@@ -9,6 +9,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: { importScripts: ['push-sw.js'] },
       includeAssets: ['pwa-192.png', 'pwa-512.png'],
       manifest: {
         name: 'Baños Móviles',

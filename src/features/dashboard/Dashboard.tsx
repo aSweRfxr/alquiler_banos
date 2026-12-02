@@ -5,13 +5,14 @@ import { mensaje } from '../../lib/format'
 import type { Alquiler, Inventario } from '../../lib/types'
 import { Icono } from '../../components/Icons'
 import { ui } from '../../components/ui'
+import RouteView from '../route/RouteView'
 import RentalCard from '../rentals/RentalCard'
 import NewRentalSheet from '../rentals/NewRentalSheet'
 import RentalDetail from '../rentals/RentalDetail'
 import SettingsSheet from '../settings/SettingsSheet'
 
 type Panel = null | { t: 'nuevo'; clienteId?: string } | { t: 'detalle'; id: string } | { t: 'ajustes' }
-type Pestana = 'inicio' | 'historial'
+type Pestana = 'inicio' | 'ruta' | 'historial'
 
 export default function Dashboard() {
   const [inv, setInv] = useState<Inventario | null>(null)
@@ -99,6 +100,10 @@ export default function Dashboard() {
         </section>
       )}
 
+      {pestana === 'ruta' ? (
+        <RouteView lista={lista} />
+      ) : (
+        <>
       <h2 className="mb-2 mt-5 font-semibold">{pestana === 'inicio' ? 'Alquileres activos' : 'Historial'}</h2>
       <div className="relative">
         <Icono n="buscar" className="absolute left-3 top-3.5 h-5 w-5 text-slate-400" />
@@ -113,6 +118,8 @@ export default function Dashboard() {
           {pestana === 'inicio' ? 'No hay alquileres activos.' : 'Todavía no hay alquileres anteriores.'}
         </p>
       )}
+        </>
+      )}
 
       {pestana === 'inicio' && (
         <button onClick={() => setPanel({ t: 'nuevo' })}
@@ -123,6 +130,7 @@ export default function Dashboard() {
 
       <nav className="fixed inset-x-0 bottom-0 flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900">
         {btnNav('inicio', 'Inicio')}
+        {btnNav('ruta', 'Ruta')}
         {btnNav('historial', 'Historial')}
       </nav>
 

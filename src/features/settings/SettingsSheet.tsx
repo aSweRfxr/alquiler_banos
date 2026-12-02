@@ -3,6 +3,7 @@ import Sheet from '../../components/Sheet'
 import { ui } from '../../components/ui'
 import { guardarInventario } from '../../lib/api'
 import { mensaje } from '../../lib/format'
+import NotificacionesPanel from '../notifications/NotificacionesPanel'
 import type { Inventario } from '../../lib/types'
 
 export default function SettingsSheet({ inv, onClose, onGuardado }: {
@@ -41,6 +42,7 @@ export default function SettingsSheet({ inv, onClose, onGuardado }: {
       <button className={ui.primario} disabled={ocupado} onClick={guardar}>
         {ocupado ? 'Guardando…' : 'Guardar'}
       </button>
+      <NotificacionesPanel />
     </Sheet>
   )
 }
