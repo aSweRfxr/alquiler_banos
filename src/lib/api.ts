@@ -1,0 +1,71 @@
+import { supabase } from './supabase'
+import type { Alquiler, Cliente, Inventario, NuevoAlquiler } from './types'
+
+async function llamar(nombre: string, args: Record<string, unknown>) {
+  const { data, error } = await supabase.rpc(nombre, args)
+  if (error) throw new Error(error.message)
+  return data
+}
+
+export async function listarAlquileres(): Promise<Alquiler[]> {
+  const { data, error } = await supabase.from('rental_summary').select('*').order('end_date', { ascending: true })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as Alquiler[]
+}
+
+export async function listarClientes(): Promise<Cliente[]> {
+  const { data, error } = await supabase.from('clients').select('id,full_name,phone,address_note').order('full_name')
+  if (error) throw new Error(error.message)
+  return (data ?? []) as Cliente[]
+}
+
+export async function leerInventario(): Promise<Inventario> {
+  const leer = () => supabase.from('inventory').select('total,maintenance,rented,available').maybeSingle()
+  let r = await leer()
+  if (!r.error && !r.data) {
+    await llamar('set_inventory', { p_total: 0, p_maint: 0 })
+    r = await leer()
+  }
+  if (r.error) throw new Error(r.error.message)
+  return r.data as Inventario
+}
+
+export const guardarInventario = (total: number, mant: number) =>
+  llamar('set_inventory', { p_total: total, p_maint: mant })
+
+export const crearAlquiler = (n: NuevoAlquiler) =>
+  llamar('create_rental', {
+    p_client_id: n.clienteId,
+    p_full_name: n.nombre,
+    p_phone: n.telefono,
+    p_address_note: n.domicilio,
+    p_start: n.inicio,
+    p_end: n.fin,
+    p_price: n.precio,
+    p_paid: n.entregado,
+    p_locations: n.ubicaciones
+  })
+
+export const registrarPago = (id: string, monto: number, fecha: string) =>
+  llamar('register_payment', { p_rental_id: id, p_amount: monto, p_paid_on: fecha })
+export const marcarPagado = (id: string) => llamar('mark_paid', { p_rental_id: id })
+export const actualizarPago = (id: string, monto: number, fecha: string) =>
+  llamar('update_payment', { p_payment_id: id, p_amount: monto, p_paid_on: fecha })
+export const eliminarPago = (id: string) => llamar('delete_payment', { p_payment_id: id })
+
+export const editarAlquiler = (
+  id: string,
+  d: { nombre: string; tel: string; dom: string; inicio: string; fin: string; precio: number }
+) =>
+  llamar('update_rental', {
+    p_rental_id: id,
+    p_full_name: d.nombre,
+    p_phone: d.tel,
+    p_address_note: d.dom,
+    p_start: d.inicio,
+    p_end: d.fin,
+    p_price: d.precio
+  })
+
+export const registrarRetiro = (id: string, items: { location_id: string; qty: number }[], fecha: string) =>
+  llamar('register_pickup', { p_rental_id: id, p_items: items, p_date: fecha })

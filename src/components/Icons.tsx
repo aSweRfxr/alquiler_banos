@@ -1,0 +1,29 @@
+const D = {
+  inicio: ['M3 11l9-8 9 8', 'M5 10v10h14V10', 'M10 20v-6h4v6'],
+  historial: ['M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8', 'M3 3v5h5', 'M12 7v5l3 2'],
+  buscar: ['M11 4a7 7 0 100 14 7 7 0 000-14z', 'M20 20l-3.5-3.5'],
+  mas: ['M12 5v14M5 12h14'],
+  cerrar: ['M6 6l12 12M18 6L6 18'],
+  ajustes: [
+    'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1',
+    'M15 4a2 2 0 100 4 2 2 0 000-4z',
+    'M9 10a2 2 0 100 4 2 2 0 000-4z',
+    'M17 16a2 2 0 100 4 2 2 0 000-4z'
+  ],
+  editar: ['M4 20h4L19 9l-4-4L4 16z'],
+  salir: ['M9 4H5v16h4', 'M16 8l4 4-4 4', 'M20 12H9']
+}
+
+export type NombreIcono = keyof typeof D
+
+export function Icono({ n, className = 'h-5 w-5' }: { n: NombreIcono; className?: string }) {
+  const trazos: string[] = D[n]
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"
+      strokeLinejoin="round" className={className} aria-hidden="true">
+      {trazos.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  )
+}

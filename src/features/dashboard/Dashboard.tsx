@@ -1,53 +1,56 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { leerInventario, listarAlquileres } from '../../lib/api'
+import { mensaje } from '../../lib/format'
+import type { Alquiler, Inventario } from '../../lib/types'
+import { Icono } from '../../components/Icons'
+import { ui } from '../../components/ui'
+import RentalCard from '../rentals/RentalCard'
+import NewRentalSheet from '../rentals/NewRentalSheet'
+import RentalDetail from '../rentals/RentalDetail'
+import SettingsSheet from '../settings/SettingsSheet'
 
-type Inventario = { total: number; maintenance: number; rented: number; available: number }
-
-const campo = 'w-full rounded-xl border border-slate-300 bg-white p-3 dark:border-slate-700 dark:bg-slate-900'
+type Panel = null | { t: 'nuevo'; clienteId?: string } | { t: 'detalle'; id: string } | { t: 'ajustes' }
+type Pestana = 'inicio' | 'historial'
 
 export default function Dashboard() {
   const [inv, setInv] = useState<Inventario | null>(null)
+  const [lista, setLista] = useState<Alquiler[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [total, setTotal] = useState('')
-  const [mant, setMant] = useState('')
-  const [abierto, setAbierto] = useState(false)
-  const [guardando, setGuardando] = useState(false)
+  const [pestana, setPestana] = useState<Pestana>('inicio')
+  const [q, setQ] = useState('')
+  const [panel, setPanel] = useState<Panel>(null)
 
-  const cargar = useCallback(async () => {
-    setError(null)
-    const leer = () => supabase.from('inventory').select('total,maintenance,rented,available').maybeSingle()
-    let q = await leer()
-    if (!q.error && !q.data) {
-      // Primer ingreso: crea la configuración inicial (0 baños).
-      const r = await supabase.rpc('set_inventory', { p_total: 0, p_maint: 0 })
-      if (r.error) return setError(r.error.message)
-      q = await leer()
+  const recargar = useCallback(async () => {
+    try {
+      setError(null)
+      const [i, l] = await Promise.all([leerInventario(), listarAlquileres()])
+      setInv(i)
+      setLista(l)
+    } catch (e) {
+      setError(mensaje(e))
     }
-    if (q.error) return setError(q.error.message)
-    const datos = q.data as Inventario
-    setInv(datos)
-    setTotal(String(datos.total))
-    setMant(String(datos.maintenance))
   }, [])
 
   useEffect(() => {
-    void cargar()
-  }, [cargar])
+    void recargar()
+  }, [recargar])
 
-  async function guardar() {
-    setError(null)
-    const t = Number(total)
-    const m = Number(mant)
-    if (!Number.isInteger(t) || !Number.isInteger(m)) return setError('Ingresá números enteros.')
-    setGuardando(true)
-    const { error } = await supabase.rpc('set_inventory', { p_total: t, p_maint: m })
-    setGuardando(false)
-    if (error) return setError(error.message)
-    setAbierto(false)
-    await cargar()
-  }
+  const visibles = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    const l = lista.filter(
+      (a) =>
+        (pestana === 'inicio' ? a.status === 'activo' : a.status !== 'activo') &&
+        (!t || a.full_name.toLowerCase().includes(t) || a.locations.some((x) => x.address.toLowerCase().includes(t)))
+    )
+    return pestana === 'historial' ? [...l].sort((x, y) => y.end_date.localeCompare(x.end_date)) : l
+  }, [lista, q, pestana])
 
-  const tarjetas = inv
+  const hayDeuda = lista.some((a) => a.status !== 'activo' && a.balance > 0)
+  const detId = panel && panel.t === 'detalle' ? panel.id : null
+  const detalle = detId ? lista.find((a) => a.id === detId) : undefined
+
+  const kpis = inv
     ? [
         { t: 'Total de baños', v: inv.total, c: '' },
         { t: 'Disponibles', v: inv.available, c: 'text-green-600 dark:text-green-400' },
@@ -56,48 +59,85 @@ export default function Dashboard() {
       ]
     : []
 
+  const btnNav = (p: Pestana, texto: string) => (
+    <button onClick={() => setPestana(p)}
+      className={`relative flex flex-1 flex-col items-center py-2 text-xs ${pestana === p ? 'font-bold text-teal-700 dark:text-teal-300' : 'text-slate-500'}`}>
+      <span className="relative">
+        <Icono n={p} className="h-6 w-6" />
+        {p === 'historial' && hayDeuda && (
+          <span aria-label="Hay deudas pendientes" className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-orange-500 ring-2 ring-white dark:ring-slate-900" />
+        )}
+      </span>
+      {texto}
+    </button>
+  )
+
   return (
-    <main className="mx-auto max-w-xl p-4 pb-24">
+    <main className="mx-auto max-w-xl p-4 pb-40">
       <header className="flex items-center justify-between py-2">
         <h1 className="text-xl font-bold">🚽 Baños Móviles</h1>
         <div className="flex gap-2">
-          <button onClick={() => setAbierto(!abierto)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700">
-            Ajustes
+          <button aria-label="Ajustes" onClick={() => setPanel({ t: 'ajustes' })} className="rounded-xl border border-slate-300 p-2 dark:border-slate-700">
+            <Icono n="ajustes" />
           </button>
-          <button onClick={() => supabase.auth.signOut()} className="rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-700">
-            Salir
+          <button aria-label="Salir" onClick={() => supabase.auth.signOut()} className="rounded-xl border border-slate-300 p-2 dark:border-slate-700">
+            <Icono n="salir" />
           </button>
         </div>
       </header>
 
-      {error && <p className="my-3 rounded-lg bg-red-100 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">{error}</p>}
+      {error && <p className={ui.error}>{error}</p>}
 
-      <section className="mt-2 grid grid-cols-2 gap-3">
-        {tarjetas.map((k) => (
-          <div key={k.t} className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-            <b className={`block text-3xl ${k.c}`}>{k.v}</b>
-            <span className="text-sm text-slate-500">{k.t}</span>
-          </div>
-        ))}
-      </section>
-
-      {abierto && (
-        <section className="mt-4 space-y-2 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="font-semibold">Inventario</h2>
-          <label className="block text-xs text-slate-500">Total de baños del negocio</label>
-          <input className={campo} type="number" inputMode="numeric" min={0} value={total} onChange={(e) => setTotal(e.target.value)} />
-          <label className="block text-xs text-slate-500">Baños en mantenimiento</label>
-          <input className={campo} type="number" inputMode="numeric" min={0} value={mant} onChange={(e) => setMant(e.target.value)} />
-          <p className="text-xs text-slate-500">Disponibles = total − mantenimiento − alquilados.</p>
-          <button onClick={guardar} disabled={guardando} className="w-full rounded-xl bg-teal-700 p-3 font-semibold text-white disabled:opacity-60">
-            {guardando ? 'Guardando…' : 'Guardar'}
-          </button>
+      {pestana === 'inicio' && (
+        <section className="mt-2 grid grid-cols-2 gap-3">
+          {kpis.map((k) => (
+            <div key={k.t} className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+              <b className={`block text-3xl ${k.c}`}>{k.v}</b>
+              <span className="text-sm text-slate-500">{k.t}</span>
+            </div>
+          ))}
         </section>
       )}
 
-      <p className="mt-6 rounded-xl bg-slate-200 p-3 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-400">
-        Conectado a Supabase. Próxima etapa: alquileres, clientes y pagos.
-      </p>
+      <h2 className="mb-2 mt-5 font-semibold">{pestana === 'inicio' ? 'Alquileres activos' : 'Historial'}</h2>
+      <div className="relative">
+        <Icono n="buscar" className="absolute left-3 top-3.5 h-5 w-5 text-slate-400" />
+        <input className={`${ui.campo} pl-10`} placeholder="Buscar cliente o dirección" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
+
+      {visibles.map((a) => (
+        <RentalCard key={a.id} a={a} onClick={() => setPanel({ t: 'detalle', id: a.id })} />
+      ))}
+      {visibles.length === 0 && (
+        <p className="mt-4 text-sm text-slate-500">
+          {pestana === 'inicio' ? 'No hay alquileres activos.' : 'Todavía no hay alquileres anteriores.'}
+        </p>
+      )}
+
+      {pestana === 'inicio' && (
+        <button onClick={() => setPanel({ t: 'nuevo' })}
+          className="fixed inset-x-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] mx-auto max-w-xl rounded-xl bg-teal-700 p-3.5 font-semibold text-white shadow-lg">
+          <Icono n="mas" className="mr-1 inline h-5 w-5" /> Nuevo alquiler
+        </button>
+      )}
+
+      <nav className="fixed inset-x-0 bottom-0 flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900">
+        {btnNav('inicio', 'Inicio')}
+        {btnNav('historial', 'Historial')}
+      </nav>
+
+      {panel?.t === 'nuevo' && (
+        <NewRentalSheet disponibles={inv?.available ?? 0} clienteInicial={panel.clienteId}
+          onClose={() => setPanel(null)}
+          onCreado={async () => { await recargar(); setPestana('inicio'); setPanel(null) }} />
+      )}
+      {detalle && (
+        <RentalDetail key={detalle.id} a={detalle} onClose={() => setPanel(null)} onCambio={recargar}
+          onNuevo={(clienteId) => setPanel({ t: 'nuevo', clienteId })} />
+      )}
+      {panel?.t === 'ajustes' && (
+        <SettingsSheet inv={inv} onClose={() => setPanel(null)} onGuardado={async () => { await recargar(); setPanel(null) }} />
+      )}
     </main>
   )
 }
