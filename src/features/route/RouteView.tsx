@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icono } from '../../components/Icons'
 import { ui } from '../../components/ui'
 import { mensaje } from '../../lib/format'
@@ -13,6 +13,18 @@ export default function RouteView({ lista }: { lista: Alquiler[] }) {
   const [quitadas, setQuitadas] = useState<Record<string, boolean>>({})
   const [buscando, setBuscando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
+  const [inicio, setInicio] = useState<Punto | null>(null)
+  const [ubicando, setUbicando] = useState(true)
+  const [volver, setVolver] = useState(true)
+
+  async function actualizarUbicacion() {
+    setUbicando(true)
+    setInicio(await posicionActual())
+    setUbicando(false)
+  }
+  useEffect(() => {
+    void actualizarUbicacion()
+  }, [])
 
   const base = useMemo<Parada[]>(
     () =>
@@ -32,7 +44,7 @@ export default function RouteView({ lista }: { lista: Alquiler[] }) {
   }, [base, orden])
 
   const elegidas = paradas.filter((p) => !quitadas[p.id])
-  const enlaces = enlacesMaps(elegidas.map((p) => p.direccion))
+  const enlaces = enlacesMaps(elegidas.map((p) => p.direccion), inicio, volver)
 
   function mover(i: number, d: -1 | 1) {
     const j = i + d
@@ -54,6 +66,7 @@ export default function RouteView({ lista }: { lista: Alquiler[] }) {
         else sinUbicar.push(p.direccion)
       }
       const origen = await posicionActual()
+      if (origen) setInicio(origen)
       const ordenadas = ordenarPorCercania(elegidas.filter((p) => puntos[p.id]), puntos, origen)
       const resto = paradas.filter((p) => !ordenadas.some((o) => o.id === p.id))
       setOrden([...ordenadas, ...resto].map((p) => p.id))
@@ -99,6 +112,27 @@ export default function RouteView({ lista }: { lista: Alquiler[] }) {
         </button>
       )}
       {aviso && <p className="mt-3 rounded-lg bg-slate-200 p-3 text-sm dark:bg-slate-900">{aviso}</p>}
+
+      {paradas.length > 0 && (
+        <div className={ui.caja}>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" className="h-5 w-5" checked={volver} onChange={(e) => setVolver(e.target.checked)} />
+            <span>Terminar en mi ubicación actual (volver)</span>
+          </label>
+          <p className="mt-1 text-sm text-slate-500">
+            {ubicando
+              ? 'Obteniendo tu ubicación…'
+              : !inicio
+                ? 'No se pudo obtener tu ubicación: activá el permiso de ubicación para este sitio. Sin eso la ruta no incluye el regreso.'
+                : volver
+                  ? 'La ruta sale de tu ubicación actual, pasa por todas las paradas y vuelve al mismo punto.'
+                  : 'La ruta sale de tu ubicación actual y termina en la última parada.'}
+          </p>
+          <button className={ui.secundario} disabled={ubicando} onClick={() => void actualizarUbicacion()}>
+            Actualizar mi ubicación
+          </button>
+        </div>
+      )}
 
       {elegidas.length > 0 &&
         enlaces.map((u, i) => (

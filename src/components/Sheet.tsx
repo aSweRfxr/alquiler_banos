@@ -8,11 +8,12 @@ export default function Sheet({ titulo, onClose, children }: { titulo: string; o
         className="max-h-[92%] w-full max-w-xl overflow-auto rounded-t-3xl bg-slate-100 p-4 pb-10 dark:bg-slate-950"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between">
+        {/* Encabezado fijo: la X roja te acompaña mientras bajás */}
+        <div className="sticky top-0 z-10 -mx-4 -mt-4 mb-1 flex items-center justify-between bg-slate-100 px-4 py-3 dark:bg-slate-950">
           <h2 className="text-lg font-bold">{titulo}</h2>
           <button onClick={onClose} aria-label="Cerrar"
-            className="rounded-xl border border-slate-300 p-2 dark:border-slate-700">
-            <Icono n="cerrar" />
+            className="rounded-xl bg-red-600 p-2.5 text-white shadow-md active:bg-red-700">
+            <Icono n="cerrar" className="h-6 w-6" />
           </button>
         </div>
         {children}

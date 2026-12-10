@@ -82,16 +82,24 @@ export function ordenarPorCercania<T extends { id: string }>(items: T[], pts: Re
   return res.concat(pendientes)
 }
 
-// Google Maps admite ~9 paradas intermedias por enlace: se divide en tramos de 9.
-export function enlacesMaps(direcciones: string[]): string[] {
-  const q = (d: string) => encodeURIComponent(`${d}, ${CIUDAD}`)
+// Arma la ruta: [tu ubicación] -> paradas -> [tu ubicación] (si volver = true).
+// Google Maps admite hasta 9 paradas intermedias por enlace: si hay más, se divide en tramos
+// que se encadenan (el destino de un tramo es el origen del siguiente).
+export function enlacesMaps(direcciones: string[], inicio: Punto | null, volver: boolean): string[] {
+  const codif = (s: string) => encodeURIComponent(s)
+  const coord = (p: Punto) => codif(`${p.lat},${p.lon}`)
+  // '' = "mi ubicación actual" (sin origen explícito): Google usa donde estés al abrir el enlace.
+  const puntos: string[] = [inicio ? coord(inicio) : '']
+  direcciones.forEach((d) => puntos.push(codif(`${d}, ${CIUDAD}`)))
+  if (inicio && volver) puntos.push(coord(inicio))
+
   const tramos: string[] = []
-  for (let i = 0; i < direcciones.length; i += 9) {
-    const t = direcciones.slice(i, i + 9)
-    const via = t.slice(0, -1)
-    let u = `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${q(t[t.length - 1])}`
-    if (via.length > 0) u += `&waypoints=${via.map(q).join('%7C')}`
-    if (i > 0) u += `&origin=${q(direcciones[i - 1])}`
+  for (let i = 0; i < puntos.length - 1; i += 10) {
+    const fin = Math.min(i + 10, puntos.length - 1)
+    const via = puntos.slice(i + 1, fin)
+    let u = `https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=${puntos[fin]}`
+    if (puntos[i]) u += `&origin=${puntos[i]}`
+    if (via.length > 0) u += `&waypoints=${via.join('%7C')}`
     tramos.push(u)
   }
   return tramos
