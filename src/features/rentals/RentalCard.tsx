@@ -16,7 +16,8 @@ export default function RentalCard({ a, onClick }: { a: Alquiler; onClick: () =>
           {activo ? textoVence(a.days_left) : 'Finalizado'}
         </span>
       </div>
-      <p className="mt-1 text-sm text-slate-500">
+      <p className="mt-1 text-sm text-slate-500">Tel. {a.phone}</p>
+      <p className="text-sm text-slate-500">
         📍 {a.locations.map((l) => `${l.address} (${activo ? l.qty_rented - l.qty_picked_up : l.qty_rented})`).join(' · ')}
       </p>
       {activo && a.cleaning_due && (

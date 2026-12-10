@@ -6,7 +6,7 @@ import { enlacesMaps, geocodificar, ordenarPorCercania, posicionActual } from '.
 import type { Punto } from '../../lib/geo'
 import type { Alquiler } from '../../lib/types'
 
-type Parada = { id: string; direccion: string; cliente: string; cantidad: number }
+type Parada = { id: string; direccion: string; cliente: string; telefono: string; cantidad: number }
 
 export default function RouteView({ lista }: { lista: Alquiler[] }) {
   const [orden, setOrden] = useState<string[]>([])
@@ -33,7 +33,7 @@ export default function RouteView({ lista }: { lista: Alquiler[] }) {
         .flatMap((a) =>
           a.locations
             .filter((l) => l.qty_rented > l.qty_picked_up)
-            .map((l) => ({ id: l.id, direccion: l.address, cliente: a.full_name, cantidad: l.qty_rented - l.qty_picked_up }))
+            .map((l) => ({ id: l.id, direccion: l.address, cliente: a.full_name, telefono: a.phone, cantidad: l.qty_rented - l.qty_picked_up }))
         ),
     [lista]
   )
@@ -95,7 +95,7 @@ export default function RouteView({ lista }: { lista: Alquiler[] }) {
             onChange={(e) => setQuitadas({ ...quitadas, [p.id]: !e.target.checked })} aria-label="Incluir parada" />
           <div className="min-w-0 flex-1">
             <b className="block truncate">{i + 1}. 📍 {p.direccion}</b>
-            <span className="text-sm text-slate-500">{p.cliente} · {p.cantidad} {p.cantidad === 1 ? 'baño' : 'baños'}</span>
+            <span className="text-sm text-slate-500">{p.cliente} · Tel. {p.telefono} · {p.cantidad} {p.cantidad === 1 ? 'baño' : 'baños'}</span>
           </div>
           <button aria-label="Subir" onClick={() => mover(i, -1)} className="rounded-lg border border-slate-300 p-1.5 dark:border-slate-700">
             <Icono n="arriba" />
