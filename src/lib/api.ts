@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Alquiler, Cliente, Inventario, NuevoAlquiler } from './types'
+import type { Alquiler, Cliente, Inventario, LimpiezaFila, NuevoAlquiler, TareaLimpieza } from './types'
 
 async function llamar(nombre: string, args: Record<string, unknown>) {
   const { data, error } = await supabase.rpc(nombre, args)
@@ -20,7 +20,7 @@ export async function listarClientes(): Promise<Cliente[]> {
 }
 
 export async function leerInventario(): Promise<Inventario> {
-  const leer = () => supabase.from('inventory').select('total,maintenance,rented,available').maybeSingle()
+  const leer = () => supabase.from('inventory').select('total,maintenance,rented,available,manual_maintenance,cleaning').maybeSingle()
   let r = await leer()
   if (!r.error && !r.data) {
     await llamar('set_inventory', { p_total: 0, p_maint: 0 })
@@ -69,3 +69,24 @@ export const editarAlquiler = (
 
 export const registrarRetiro = (id: string, items: { location_id: string; qty: number }[], fecha: string) =>
   llamar('register_pickup', { p_rental_id: id, p_items: items, p_date: fecha })
+
+export async function listarLimpiezas(): Promise<TareaLimpieza[]> {
+  const { data, error } = await supabase.from('cleaning_tasks').select('*').order('next_due', { ascending: true })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as TareaLimpieza[]
+}
+
+export const marcarLimpieza = (rentalId: string, fecha: string) =>
+  llamar('complete_cleaning', { p_rental_id: rentalId, p_date: fecha })
+
+export async function listarLimpiezasDe(rentalId: string): Promise<LimpiezaFila[]> {
+  const { data, error } = await supabase
+    .from('rental_cleanings')
+    .select('id,due_date,done_on')
+    .eq('rental_id', rentalId)
+    .order('due_date', { ascending: true })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as LimpiezaFila[]
+}
+
+export const deshacerLimpieza = (id: string) => llamar('undo_cleaning', { p_cleaning_id: id })

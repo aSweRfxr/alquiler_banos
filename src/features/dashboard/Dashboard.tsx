@@ -1,22 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { leerInventario, listarAlquileres } from '../../lib/api'
+import { leerInventario, listarAlquileres, listarLimpiezas } from '../../lib/api'
 import { mensaje } from '../../lib/format'
-import type { Alquiler, Inventario } from '../../lib/types'
+import type { Alquiler, Inventario, TareaLimpieza } from '../../lib/types'
 import { Icono } from '../../components/Icons'
 import { ui } from '../../components/ui'
+import MaintenanceSheet from '../maintenance/MaintenanceSheet'
 import RouteView from '../route/RouteView'
 import RentalCard from '../rentals/RentalCard'
 import NewRentalSheet from '../rentals/NewRentalSheet'
 import RentalDetail from '../rentals/RentalDetail'
 import SettingsSheet from '../settings/SettingsSheet'
 
-type Panel = null | { t: 'nuevo'; clienteId?: string } | { t: 'detalle'; id: string } | { t: 'ajustes' }
+type Panel = null | { t: 'nuevo'; clienteId?: string } | { t: 'detalle'; id: string } | { t: 'ajustes' } | { t: 'mantenimiento' }
 type Pestana = 'inicio' | 'ruta' | 'historial'
 
 export default function Dashboard() {
   const [inv, setInv] = useState<Inventario | null>(null)
   const [lista, setLista] = useState<Alquiler[]>([])
+  const [limpiezas, setLimpiezas] = useState<TareaLimpieza[]>([])
   const [error, setError] = useState<string | null>(null)
   const [pestana, setPestana] = useState<Pestana>('inicio')
   const [q, setQ] = useState('')
@@ -25,9 +27,10 @@ export default function Dashboard() {
   const recargar = useCallback(async () => {
     try {
       setError(null)
-      const [i, l] = await Promise.all([leerInventario(), listarAlquileres()])
+      const [i, l, c] = await Promise.all([leerInventario(), listarAlquileres(), listarLimpiezas()])
       setInv(i)
       setLista(l)
+      setLimpiezas(c)
     } catch (e) {
       setError(mensaje(e))
     }
@@ -51,12 +54,12 @@ export default function Dashboard() {
   const detId = panel && panel.t === 'detalle' ? panel.id : null
   const detalle = detId ? lista.find((a) => a.id === detId) : undefined
 
-  const kpis = inv
+  const kpis: { t: string; v: number; c: string; abre?: boolean; nota?: string }[] = inv
     ? [
         { t: 'Total de baños', v: inv.total, c: '' },
         { t: 'Disponibles', v: inv.available, c: 'text-green-600 dark:text-green-400' },
         { t: 'Alquilados', v: inv.rented, c: 'text-teal-700 dark:text-teal-300' },
-        { t: 'En mantenimiento', v: inv.maintenance, c: 'text-amber-600 dark:text-amber-400' }
+        { t: 'En mantenimiento', v: inv.maintenance, c: 'text-amber-600 dark:text-amber-400', abre: true, nota: inv.cleaning > 0 ? `${inv.cleaning} en limpieza · tocá para ver` : 'Tocá para ver detalle' }
       ]
     : []
 
@@ -91,12 +94,21 @@ export default function Dashboard() {
 
       {pestana === 'inicio' && (
         <section className="mt-2 grid grid-cols-2 gap-3">
-          {kpis.map((k) => (
-            <div key={k.t} className="rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-              <b className={`block text-3xl ${k.c}`}>{k.v}</b>
-              <span className="text-sm text-slate-500">{k.t}</span>
-            </div>
-          ))}
+          {kpis.map((k) => {
+            const caja = 'rounded-2xl border border-slate-200 bg-white p-3 text-left dark:border-slate-800 dark:bg-slate-900'
+            const cuerpo = (
+              <>
+                <b className={`block text-3xl ${k.c}`}>{k.v}</b>
+                <span className="text-sm text-slate-500">{k.t}</span>
+                {k.nota && <span className="block text-xs text-amber-600 dark:text-amber-400">{k.nota}</span>}
+              </>
+            )
+            return k.abre ? (
+              <button key={k.t} onClick={() => setPanel({ t: 'mantenimiento' })} className={caja}>{cuerpo}</button>
+            ) : (
+              <div key={k.t} className={caja}>{cuerpo}</div>
+            )
+          })}
         </section>
       )}
 
@@ -145,6 +157,9 @@ export default function Dashboard() {
       )}
       {panel?.t === 'ajustes' && (
         <SettingsSheet inv={inv} onClose={() => setPanel(null)} onGuardado={async () => { await recargar(); setPanel(null) }} />
+      )}
+      {panel?.t === 'mantenimiento' && (
+        <MaintenanceSheet inv={inv} tareas={limpiezas} onClose={() => setPanel(null)} onCambio={recargar} />
       )}
     </main>
   )

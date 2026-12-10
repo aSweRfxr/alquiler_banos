@@ -17,9 +17,30 @@ export type Alquiler = {
   days_left: number
   locations: Ubicacion[]
   payments: Pago[]
+  order_no: number
+  cleaning_due: boolean
+  next_cleaning: string | null
 }
 export type Cliente = { id: string; full_name: string; phone: string; address_note: string | null }
-export type Inventario = { total: number; maintenance: number; rented: number; available: number }
+export type Inventario = {
+  total: number
+  maintenance: number
+  rented: number
+  available: number
+  manual_maintenance: number
+  cleaning: number
+}
+export type TareaLimpieza = {
+  rental_id: string
+  order_no: number
+  full_name: string
+  phone: string
+  next_due: string
+  days_late: number
+  pending_due: number
+  on_site: number
+  locations: { address: string; qty: number }[]
+}
 export type NuevoAlquiler = {
   clienteId: string | null
   nombre: string
@@ -31,3 +52,5 @@ export type NuevoAlquiler = {
   entregado: number
   ubicaciones: { address: string; qty: number }[]
 }
+
+export type LimpiezaFila = { id: string; due_date: string; done_on: string | null }

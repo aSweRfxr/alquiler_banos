@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Sheet from '../../components/Sheet'
 import { Icono } from '../../components/Icons'
 import { pill, ui } from '../../components/ui'
 import {
-  actualizarPago, editarAlquiler, eliminarPago, marcarPagado, registrarPago, registrarRetiro
+  actualizarPago, deshacerLimpieza, editarAlquiler, eliminarPago, listarLimpiezasDe, marcarLimpieza,
+  marcarPagado, registrarPago, registrarRetiro
 } from '../../lib/api'
 import { fecha, hoyISO, mensaje, money, semaforo, textoVence } from '../../lib/format'
-import type { Alquiler } from '../../lib/types'
+import type { Alquiler, LimpiezaFila } from '../../lib/types'
 
 type Modo = 'ver' | 'pago' | 'editarPago' | 'retiro' | 'editar'
 
@@ -30,6 +31,29 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
 
   const activo = a.status === 'activo'
   const s = semaforo(a.days_left)
+  const [limp, setLimp] = useState<LimpiezaFila[]>([])
+
+  async function cargarLimp() {
+    try {
+      setLimp(await listarLimpiezasDe(a.id))
+    } catch {
+      /* si falla, la sección queda vacía */
+    }
+  }
+  useEffect(() => {
+    void cargarLimp()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [a.id, a.next_cleaning, a.cleaning_due, a.status, a.start_date, a.end_date])
+
+  const hoy = hoyISO()
+  const diasAlquiler = Math.round((new Date(a.end_date).getTime() - new Date(a.start_date).getTime()) / 864e5)
+  function estadoLimp(l: LimpiezaFila) {
+    if (l.done_on) return { txt: `Hecha el ${fecha(l.done_on)}`, cls: 'text-green-600 dark:text-green-400' }
+    if (!activo) return { txt: 'No realizada', cls: 'text-slate-500' }
+    if (l.due_date < hoy) return { txt: 'Atrasada', cls: 'text-red-600 dark:text-red-400' }
+    if (l.due_date === hoy) return { txt: 'Toca hoy', cls: 'text-amber-600 dark:text-amber-400' }
+    return { txt: 'Pendiente', cls: 'text-slate-500' }
+  }
 
   async function ejecutar(fn: () => Promise<unknown>) {
     setError(null)
@@ -155,6 +179,10 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
       <span className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${activo ? pill[s] : pill.gris}`}>
         {activo ? textoVence(a.days_left) : 'Finalizado'}
       </span>
+      <p className="mt-2 text-sm text-slate-500">
+        Pedido N.º {a.order_no}
+        {activo && a.next_cleaning ? ` · Próxima limpieza: ${fecha(a.next_cleaning)}` : ''}
+      </p>
 
       <div className={ui.caja}>
         <b>Alquiler</b>
@@ -165,6 +193,32 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
             <span>{l.qty_rented - l.qty_picked_up} de {l.qty_rented}</span>
           </div>
         ))}
+      </div>
+
+      <div className={ui.caja}>
+        <b>Limpiezas internas</b>
+        {limp.length === 0 && (
+          <p className="text-sm text-slate-500">
+            {diasAlquiler < 10 ? 'Este alquiler dura menos de 10 días: no lleva limpieza interna.' : 'Sin limpiezas programadas.'}
+          </p>
+        )}
+        {limp.map((l, i) => {
+          const e = estadoLimp(l)
+          return (
+            <div key={l.id} className="flex items-center justify-between border-t border-slate-200 py-2 dark:border-slate-800">
+              <span>Limpieza {i + 1} de {limp.length} · {fecha(l.due_date)}</span>
+              <span className={`text-sm font-semibold ${e.cls}`}>
+                {e.txt}
+                {l.done_on && activo && (
+                  <button className="ml-2 text-xs font-normal text-slate-500 underline" disabled={ocupado}
+                    onClick={() => void ejecutar(async () => { await deshacerLimpieza(l.id); await cargarLimp() })}>
+                    Deshacer
+                  </button>
+                )}
+              </span>
+            </div>
+          )
+        })}
       </div>
 
       <div className={ui.caja}>
@@ -196,6 +250,12 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
             Marcar como pagado
           </button>
         </>
+      )}
+      {activo && limp.some((l) => !l.done_on) && (
+        <button className={ui.secundario} disabled={ocupado}
+          onClick={() => void ejecutar(async () => { await marcarLimpieza(a.id, hoyISO()); await cargarLimp() })}>
+          Marcar limpieza hecha
+        </button>
       )}
       {activo && <button className={ui.secundario} onClick={() => { setCant({}); ir('retiro') }}>Marcar como retirado</button>}
       <button className={ui.secundario} onClick={() => ir('editar')}>Modificar datos, fechas y precio</button>

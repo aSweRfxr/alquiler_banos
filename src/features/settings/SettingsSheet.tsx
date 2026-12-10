@@ -12,7 +12,7 @@ export default function SettingsSheet({ inv, onClose, onGuardado }: {
   onGuardado: () => Promise<void>
 }) {
   const [total, setTotal] = useState(String(inv?.total ?? 0))
-  const [mant, setMant] = useState(String(inv?.maintenance ?? 0))
+  const [mant, setMant] = useState(String(inv?.manual_maintenance ?? 0))
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
 
@@ -37,7 +37,7 @@ export default function SettingsSheet({ inv, onClose, onGuardado }: {
       <input className={ui.campo} type="number" inputMode="numeric" min={0} value={total} onChange={(e) => setTotal(e.target.value)} />
       <label className={ui.etiqueta}>Baños en mantenimiento</label>
       <input className={ui.campo} type="number" inputMode="numeric" min={0} value={mant} onChange={(e) => setMant(e.target.value)} />
-      <p className="mt-2 text-xs text-slate-500">Disponibles = total − mantenimiento − alquilados.</p>
+      <p className="mt-2 text-xs text-slate-500">Acá va el mantenimiento manual (reparaciones). Los baños en limpieza se suman solos al indicador de mantenimiento.</p>
       {error && <p className={ui.error}>{error}</p>}
       <button className={ui.primario} disabled={ocupado} onClick={guardar}>
         {ocupado ? 'Guardando…' : 'Guardar'}

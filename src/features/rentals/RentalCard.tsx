@@ -11,7 +11,7 @@ export default function RentalCard({ a, onClick }: { a: Alquiler; onClick: () =>
         activo ? borde[s] : 'border-l-slate-400'
       }`}>
       <div className="flex items-center justify-between gap-2">
-        <b>{a.full_name}</b>
+        <b>{a.full_name} <span className="font-normal text-slate-500">· N.º {a.order_no}</span></b>
         <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${activo ? pill[s] : pill.gris}`}>
           {activo ? textoVence(a.days_left) : 'Finalizado'}
         </span>
@@ -19,6 +19,9 @@ export default function RentalCard({ a, onClick }: { a: Alquiler; onClick: () =>
       <p className="mt-1 text-sm text-slate-500">
         📍 {a.locations.map((l) => `${l.address} (${activo ? l.qty_rented - l.qty_picked_up : l.qty_rented})`).join(' · ')}
       </p>
+      {activo && a.cleaning_due && (
+        <p className="mt-1 text-xs font-semibold text-amber-600 dark:text-amber-400">Limpieza pendiente</p>
+      )}
       <div className="mt-2 flex items-center justify-between text-sm">
         <span className="text-slate-500">
           {activo ? a.on_site : a.total_qty} baños · {fecha(a.start_date)} → {fecha(a.end_date)}
