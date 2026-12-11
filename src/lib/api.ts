@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Alquiler, Cliente, Inventario, LimpiezaFila, NuevoAlquiler, TareaLimpieza } from './types'
+import type { Alquiler, Cliente, FilaFacturacion, Inventario, LimpiezaFila, NuevoAlquiler, TareaLimpieza } from './types'
 
 async function llamar(nombre: string, args: Record<string, unknown>) {
   const { data, error } = await supabase.rpc(nombre, args)
@@ -90,3 +90,9 @@ export async function listarLimpiezasDe(rentalId: string): Promise<LimpiezaFila[
 }
 
 export const deshacerLimpieza = (id: string) => llamar('undo_cleaning', { p_cleaning_id: id })
+
+export async function listarFacturacion(): Promise<FilaFacturacion[]> {
+  const { data, error } = await supabase.from('monthly_billing').select('*').order('month', { ascending: false })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as FilaFacturacion[]
+}

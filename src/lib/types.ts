@@ -54,3 +54,12 @@ export type NuevoAlquiler = {
 }
 
 export type LimpiezaFila = { id: string; due_date: string; done_on: string | null }
+
+export type FilaFacturacion = {
+  month: string
+  billed: number
+  rentals: number
+  bathrooms: number
+  collected: number
+  pending: number
+}

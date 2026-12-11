@@ -6,6 +6,7 @@ import type { Alquiler, Inventario, TareaLimpieza } from '../../lib/types'
 import { Icono } from '../../components/Icons'
 import { ui } from '../../components/ui'
 import MaintenanceSheet from '../maintenance/MaintenanceSheet'
+import BillingView from '../billing/BillingView'
 import RouteView from '../route/RouteView'
 import RentalCard from '../rentals/RentalCard'
 import NewRentalSheet from '../rentals/NewRentalSheet'
@@ -13,7 +14,7 @@ import RentalDetail from '../rentals/RentalDetail'
 import SettingsSheet from '../settings/SettingsSheet'
 
 type Panel = null | { t: 'nuevo'; clienteId?: string } | { t: 'detalle'; id: string } | { t: 'ajustes' } | { t: 'mantenimiento' }
-type Pestana = 'inicio' | 'ruta' | 'historial'
+type Pestana = 'inicio' | 'ruta' | 'facturacion' | 'historial'
 
 export default function Dashboard() {
   const [inv, setInv] = useState<Inventario | null>(null)
@@ -114,6 +115,8 @@ export default function Dashboard() {
 
       {pestana === 'ruta' ? (
         <RouteView lista={lista} />
+      ) : pestana === 'facturacion' ? (
+        <BillingView />
       ) : (
         <>
       <h2 className="mb-2 mt-5 font-semibold">{pestana === 'inicio' ? 'Alquileres activos' : 'Historial'}</h2>
@@ -143,6 +146,7 @@ export default function Dashboard() {
       <nav className="fixed inset-x-0 bottom-0 flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] dark:border-slate-800 dark:bg-slate-900">
         {btnNav('inicio', 'Inicio')}
         {btnNav('ruta', 'Ruta')}
+        {btnNav('facturacion', 'Facturado')}
         {btnNav('historial', 'Historial')}
       </nav>
 
