@@ -14,7 +14,7 @@ export async function listarAlquileres(): Promise<Alquiler[]> {
 }
 
 export async function listarClientes(): Promise<Cliente[]> {
-  const { data, error } = await supabase.from('clients').select('id,full_name,phone,address_note').order('full_name')
+  const { data, error } = await supabase.from('clients').select('id,full_name,phone,address_note,archived').order('full_name')
   if (error) throw new Error(error.message)
   return (data ?? []) as Cliente[]
 }
@@ -82,7 +82,7 @@ export const marcarLimpieza = (rentalId: string, fecha: string) =>
 export async function listarLimpiezasDe(rentalId: string): Promise<LimpiezaFila[]> {
   const { data, error } = await supabase
     .from('rental_cleanings')
-    .select('id,due_date,done_on')
+    .select('id,due_date,done_on,manual')
     .eq('rental_id', rentalId)
     .order('due_date', { ascending: true })
   if (error) throw new Error(error.message)
@@ -96,3 +96,8 @@ export async function listarFacturacion(): Promise<FilaFacturacion[]> {
   if (error) throw new Error(error.message)
   return (data ?? []) as FilaFacturacion[]
 }
+
+export const agregarLimpieza = (rentalId: string, fecha: string) =>
+  llamar('add_cleaning', { p_rental_id: rentalId, p_date: fecha })
+export const eliminarLimpieza = (id: string) => llamar('delete_cleaning', { p_cleaning_id: id })
+export const eliminarCliente = (id: string) => llamar('delete_client', { p_client_id: id })

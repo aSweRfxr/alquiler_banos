@@ -3,13 +3,13 @@ import Sheet from '../../components/Sheet'
 import { Icono } from '../../components/Icons'
 import { pill, ui } from '../../components/ui'
 import {
-  actualizarPago, deshacerLimpieza, editarAlquiler, eliminarPago, listarLimpiezasDe, marcarLimpieza,
+  actualizarPago, agregarLimpieza, deshacerLimpieza, eliminarLimpieza, editarAlquiler, eliminarPago, listarLimpiezasDe, marcarLimpieza,
   marcarPagado, registrarPago, registrarRetiro
 } from '../../lib/api'
-import { fecha, hoyISO, mensaje, money, semaforo, textoVence } from '../../lib/format'
+import { fecha, hoyISO, mensaje, money, semaforo, sumarDias, textoVence } from '../../lib/format'
 import type { Alquiler, LimpiezaFila } from '../../lib/types'
 
-type Modo = 'ver' | 'pago' | 'editarPago' | 'retiro' | 'editar'
+type Modo = 'ver' | 'pago' | 'editarPago' | 'retiro' | 'editar' | 'limpieza'
 
 export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
   a: Alquiler
@@ -23,6 +23,7 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
   const [monto, setMonto] = useState('')
   const [fechaPago, setFechaPago] = useState(hoyISO())
   const [pagoId, setPagoId] = useState('')
+  const [fechaLimp, setFechaLimp] = useState('')
   const [cant, setCant] = useState<Record<string, string>>({})
   const [ed, setEd] = useState({
     nombre: a.full_name, tel: a.phone, dom: a.address_note ?? '',
@@ -118,6 +119,28 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
     )
   }
 
+  if (modo === 'limpieza') {
+    return (
+      <Sheet titulo="Agregar limpieza" onClose={onClose}>
+        <p className="mt-2 text-sm text-slate-500">
+          Elegí el día. Se suma al calendario y queda ordenada por fecha; las demás limpiezas no cambian.
+        </p>
+        <label className={ui.etiqueta}>Fecha de la limpieza</label>
+        <input className={ui.campo} type="date" min={hoy > a.start_date ? hoy : a.start_date} max={sumarDias(a.end_date, -1)}
+          value={fechaLimp} onChange={(e) => setFechaLimp(e.target.value)} />
+        {msg}
+        <button className={ui.primario} disabled={ocupado}
+          onClick={() => {
+            if (!fechaLimp) return setError('Elegí la fecha de la limpieza.')
+            void ejecutar(async () => { await agregarLimpieza(a.id, fechaLimp); await cargarLimp() })
+          }}>
+          Agregar limpieza
+        </button>
+        {volver}
+      </Sheet>
+    )
+  }
+
   if (modo === 'retiro') {
     return (
       <Sheet titulo="Registrar retiro" onClose={onClose}>
@@ -189,7 +212,7 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
         <div className="flex justify-between"><span>Período</span><span>{fecha(a.start_date)} → {fecha(a.end_date)}</span></div>
         {a.locations.map((l) => (
           <div key={l.id} className="flex justify-between">
-            <span>📍 {l.address}</span>
+            <span>📍 {l.address}{l.lat !== null ? ' · GPS' : ''}</span>
             <span>{l.qty_rented - l.qty_picked_up} de {l.qty_rented}</span>
           </div>
         ))}
@@ -206,7 +229,7 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
           const e = estadoLimp(l)
           return (
             <div key={l.id} className="flex items-center justify-between border-t border-slate-200 py-2 dark:border-slate-800">
-              <span>Limpieza {i + 1} de {limp.length} · {fecha(l.due_date)}</span>
+              <span>Limpieza {i + 1} de {limp.length} · {fecha(l.due_date)}{l.manual ? ' · agregada' : ''}</span>
               <span className={`text-sm font-semibold ${e.cls}`}>
                 {e.txt}
                 {l.done_on && activo && (
@@ -215,10 +238,22 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
                     Deshacer
                   </button>
                 )}
+                {!l.done_on && activo && (
+                  <button className="ml-2 text-xs font-normal text-red-600 underline dark:text-red-400" disabled={ocupado}
+                    onClick={() => {
+                      if (window.confirm(`¿Eliminar la limpieza del ${fecha(l.due_date)}?`))
+                        void ejecutar(async () => { await eliminarLimpieza(l.id); await cargarLimp() })
+                    }}>
+                    Eliminar
+                  </button>
+                )}
               </span>
             </div>
           )
         })}
+        {activo && (
+          <button className={ui.secundario} onClick={() => { setFechaLimp(''); ir('limpieza') }}>Agregar limpieza</button>
+        )}
       </div>
 
       <div className={ui.caja}>

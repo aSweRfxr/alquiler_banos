@@ -85,12 +85,13 @@ export function ordenarPorCercania<T extends { id: string }>(items: T[], pts: Re
 // Arma la ruta: [tu ubicación] -> paradas -> [tu ubicación] (si volver = true).
 // Google Maps admite hasta 9 paradas intermedias por enlace: si hay más, se divide en tramos
 // que se encadenan (el destino de un tramo es el origen del siguiente).
-export function enlacesMaps(direcciones: string[], inicio: Punto | null, volver: boolean): string[] {
+export function enlacesMaps(paradas: { direccion: string; punto: Punto | null }[], inicio: Punto | null, volver: boolean): string[] {
   const codif = (s: string) => encodeURIComponent(s)
   const coord = (p: Punto) => codif(`${p.lat},${p.lon}`)
   // '' = "mi ubicación actual" (sin origen explícito): Google usa donde estés al abrir el enlace.
   const puntos: string[] = [inicio ? coord(inicio) : '']
-  direcciones.forEach((d) => puntos.push(codif(`${d}, ${CIUDAD}`)))
+  // Si la parada tiene punto GPS, ese punto tiene prioridad sobre la dirección escrita.
+  paradas.forEach((p) => puntos.push(p.punto ? coord(p.punto) : codif(`${p.direccion}, ${CIUDAD}`)))
   if (inicio && volver) puntos.push(coord(inicio))
 
   const tramos: string[] = []

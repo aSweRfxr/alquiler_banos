@@ -1,12 +1,28 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Icono } from '../../components/Icons'
-import { ui } from '../../components/ui'
-import { mensaje } from '../../lib/format'
+import { pill, ui } from '../../components/ui'
+import { hoyISO, mensaje } from '../../lib/format'
 import { enlacesMaps, geocodificar, ordenarPorCercania, posicionActual } from '../../lib/geo'
 import type { Punto } from '../../lib/geo'
 import type { Alquiler } from '../../lib/types'
 
-type Parada = { id: string; direccion: string; cliente: string; telefono: string; cantidad: number }
+type Tipo = 'retiro' | 'limpieza'
+type Parada = {
+  id: string
+  tipo: Tipo
+  detalle: string
+  direccion: string
+  punto: Punto | null
+  cliente: string
+  telefono: string
+  cantidad: number
+}
+
+function textoLimpieza(fechaISO: string | null, hoy: string) {
+  if (!fechaISO) return 'Limpieza pendiente'
+  const dias = Math.round((new Date(`${hoy}T00:00:00`).getTime() - new Date(`${fechaISO}T00:00:00`).getTime()) / 864e5)
+  return dias <= 0 ? 'Toca hoy' : `Atrasada ${dias} ${dias === 1 ? 'día' : 'días'}`
+}
 
 export default function RouteView({ lista }: { lista: Alquiler[] }) {
   const [orden, setOrden] = useState<string[]>([])
@@ -26,17 +42,33 @@ export default function RouteView({ lista }: { lista: Alquiler[] }) {
     void actualizarUbicacion()
   }, [])
 
-  const base = useMemo<Parada[]>(
-    () =>
-      lista
-        .filter((a) => a.status === 'activo' && a.days_left <= 0 && a.on_site > 0)
-        .flatMap((a) =>
-          a.locations
-            .filter((l) => l.qty_rented > l.qty_picked_up)
-            .map((l) => ({ id: l.id, direccion: l.address, cliente: a.full_name, telefono: a.phone, cantidad: l.qty_rented - l.qty_picked_up }))
-        ),
-    [lista]
-  )
+  const hoy = hoyISO()
+  // Paradas = retiros (alquileres vencidos) + limpiezas (alquileres vigentes a los que ya les toca limpieza).
+  const base = useMemo<Parada[]>(() => {
+    const paradasDe = (a: Alquiler, tipo: Tipo, detalle: string): Parada[] =>
+      a.locations
+        .filter((l) => l.qty_rented > l.qty_picked_up)
+        .map((l) => ({
+          id: l.id,
+          tipo,
+          detalle,
+          direccion: l.address,
+          punto: l.lat !== null && l.lng !== null ? { lat: l.lat, lon: l.lng } : null,
+          cliente: a.full_name,
+          telefono: a.phone,
+          cantidad: l.qty_rented - l.qty_picked_up
+        }))
+    const activos = lista.filter((a) => a.status === 'activo' && a.on_site > 0)
+    const retiros = activos
+      .filter((a) => a.days_left <= 0)
+      .flatMap((a) => paradasDe(a, 'retiro', a.cleaning_due ? 'También tenía limpieza pendiente' : ''))
+    const limpiezas = activos
+      .filter((a) => a.days_left > 0 && a.cleaning_due)
+      .flatMap((a) => paradasDe(a, 'limpieza', textoLimpieza(a.next_cleaning, hoy)))
+    return [...retiros, ...limpiezas]
+  }, [lista, hoy])
+  const cantRetiros = base.filter((p) => p.tipo === 'retiro').length
+  const cantLimpiezas = base.length - cantRetiros
 
   const paradas = useMemo(() => {
     const pos = new Map(orden.map((k, i) => [k, i] as [string, number]))
@@ -44,7 +76,7 @@ export default function RouteView({ lista }: { lista: Alquiler[] }) {
   }, [base, orden])
 
   const elegidas = paradas.filter((p) => !quitadas[p.id])
-  const enlaces = enlacesMaps(elegidas.map((p) => p.direccion), inicio, volver)
+  const enlaces = enlacesMaps(elegidas.map((p) => ({ direccion: p.direccion, punto: p.punto })), inicio, volver)
 
   function mover(i: number, d: -1 | 1) {
     const j = i + d
@@ -61,7 +93,7 @@ export default function RouteView({ lista }: { lista: Alquiler[] }) {
       const puntos: Record<string, Punto> = {}
       const sinUbicar: string[] = []
       for (const p of elegidas) {
-        const pt = await geocodificar(p.direccion)
+        const pt = p.punto ?? (await geocodificar(p.direccion))
         if (pt) puntos[p.id] = pt
         else sinUbicar.push(p.direccion)
       }
@@ -85,16 +117,28 @@ export default function RouteView({ lista }: { lista: Alquiler[] }) {
   return (
     <section>
       <h2 className="mb-1 mt-5 font-semibold">Conectar ruta</h2>
-      <p className="text-sm text-slate-500">Alquileres vencidos con baños pendientes de retiro.</p>
+      <p className="text-sm text-slate-500">
+        Retiros pendientes y limpiezas que toca hacer. Se ordenan y se abren juntos en Google Maps.
+      </p>
+      {base.length > 0 && (
+        <p className="mt-1 text-sm">
+          <b>{cantRetiros}</b> {cantRetiros === 1 ? 'parada de retiro' : 'paradas de retiro'} ·{' '}
+          <b>{cantLimpiezas}</b> {cantLimpiezas === 1 ? 'parada de limpieza' : 'paradas de limpieza'}
+        </p>
+      )}
 
-      {paradas.length === 0 && <p className="mt-4 text-sm text-slate-500">No hay retiros pendientes.</p>}
+      {paradas.length === 0 && <p className="mt-4 text-sm text-slate-500">No hay retiros ni limpiezas pendientes.</p>}
 
       {paradas.map((p, i) => (
-        <div key={p.id} className={`${ui.caja} flex items-center gap-2`}>
+        <div key={p.id} className={`${ui.caja} flex items-center gap-2 border-l-8 ${p.tipo === 'retiro' ? 'border-l-red-600' : 'border-l-amber-500'}`}>
           <input type="checkbox" className="h-5 w-5" checked={!quitadas[p.id]}
             onChange={(e) => setQuitadas({ ...quitadas, [p.id]: !e.target.checked })} aria-label="Incluir parada" />
           <div className="min-w-0 flex-1">
-            <b className="block truncate">{i + 1}. 📍 {p.direccion}</b>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${p.tipo === 'retiro' ? pill.rojo : pill.amarillo}`}>
+              {p.tipo === 'retiro' ? 'RETIRO' : 'LIMPIEZA'}
+            </span>
+            {p.detalle && <span className="ml-2 text-xs font-semibold text-amber-700 dark:text-amber-400">{p.detalle}</span>}
+            <b className="mt-1 block truncate">{i + 1}. 📍 {p.direccion}{p.punto ? ' · GPS' : ''}</b>
             <span className="text-sm text-slate-500">{p.cliente} · Tel. {p.telefono} · {p.cantidad} {p.cantidad === 1 ? 'baño' : 'baños'}</span>
           </div>
           <button aria-label="Subir" onClick={() => mover(i, -1)} className="rounded-lg border border-slate-300 p-1.5 dark:border-slate-700">

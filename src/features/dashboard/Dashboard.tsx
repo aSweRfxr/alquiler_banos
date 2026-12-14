@@ -6,6 +6,7 @@ import type { Alquiler, Inventario, TareaLimpieza } from '../../lib/types'
 import { Icono } from '../../components/Icons'
 import { ui } from '../../components/ui'
 import MaintenanceSheet from '../maintenance/MaintenanceSheet'
+import ClientsSheet from '../clients/ClientsSheet'
 import BillingView from '../billing/BillingView'
 import RouteView from '../route/RouteView'
 import RentalCard from '../rentals/RentalCard'
@@ -13,7 +14,7 @@ import NewRentalSheet from '../rentals/NewRentalSheet'
 import RentalDetail from '../rentals/RentalDetail'
 import SettingsSheet from '../settings/SettingsSheet'
 
-type Panel = null | { t: 'nuevo'; clienteId?: string } | { t: 'detalle'; id: string } | { t: 'ajustes' } | { t: 'mantenimiento' }
+type Panel = null | { t: 'nuevo'; clienteId?: string } | { t: 'detalle'; id: string } | { t: 'ajustes' } | { t: 'mantenimiento' } | { t: 'clientes' }
 type Pestana = 'inicio' | 'ruta' | 'facturacion' | 'historial'
 
 export default function Dashboard() {
@@ -82,6 +83,9 @@ export default function Dashboard() {
       <header className="flex items-center justify-between py-2">
         <h1 className="text-xl font-bold">🚽 Baños Móviles</h1>
         <div className="flex gap-2">
+          <button aria-label="Clientes" onClick={() => setPanel({ t: 'clientes' })} className="rounded-xl border border-slate-300 p-2 dark:border-slate-700">
+            <Icono n="clientes" />
+          </button>
           <button aria-label="Ajustes" onClick={() => setPanel({ t: 'ajustes' })} className="rounded-xl border border-slate-300 p-2 dark:border-slate-700">
             <Icono n="ajustes" />
           </button>
@@ -162,6 +166,7 @@ export default function Dashboard() {
       {panel?.t === 'ajustes' && (
         <SettingsSheet inv={inv} onClose={() => setPanel(null)} onGuardado={async () => { await recargar(); setPanel(null) }} />
       )}
+      {panel?.t === 'clientes' && <ClientsSheet lista={lista} onClose={() => setPanel(null)} onCambio={recargar} />}
       {panel?.t === 'mantenimiento' && (
         <MaintenanceSheet inv={inv} tareas={limpiezas} onClose={() => setPanel(null)} onCambio={recargar} />
       )}
