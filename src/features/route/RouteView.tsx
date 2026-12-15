@@ -16,6 +16,7 @@ type Parada = {
   cliente: string
   telefono: string
   cantidad: number
+  nota: string
 }
 
 function textoLimpieza(fechaISO: string | null, hoy: string) {
@@ -56,7 +57,8 @@ export default function RouteView({ lista }: { lista: Alquiler[] }) {
           punto: l.lat !== null && l.lng !== null ? { lat: l.lat, lon: l.lng } : null,
           cliente: a.full_name,
           telefono: a.phone,
-          cantidad: l.qty_rented - l.qty_picked_up
+          cantidad: l.qty_rented - l.qty_picked_up,
+          nota: a.notes ?? ''
         }))
     const activos = lista.filter((a) => a.status === 'activo' && a.on_site > 0)
     const retiros = activos
@@ -140,6 +142,7 @@ export default function RouteView({ lista }: { lista: Alquiler[] }) {
             {p.detalle && <span className="ml-2 text-xs font-semibold text-amber-700 dark:text-amber-400">{p.detalle}</span>}
             <b className="mt-1 block truncate">{i + 1}. 📍 {p.direccion}{p.punto ? ' · GPS' : ''}</b>
             <span className="text-sm text-slate-500">{p.cliente} · Tel. {p.telefono} · {p.cantidad} {p.cantidad === 1 ? 'baño' : 'baños'}</span>
+            {p.nota && <span className="block truncate text-sm text-slate-500">Obs: {p.nota}</span>}
           </div>
           <button aria-label="Subir" onClick={() => mover(i, -1)} className="rounded-lg border border-slate-300 p-1.5 dark:border-slate-700">
             <Icono n="arriba" />

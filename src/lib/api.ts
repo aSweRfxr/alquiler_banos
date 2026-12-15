@@ -101,3 +101,9 @@ export const agregarLimpieza = (rentalId: string, fecha: string) =>
   llamar('add_cleaning', { p_rental_id: rentalId, p_date: fecha })
 export const eliminarLimpieza = (id: string) => llamar('delete_cleaning', { p_cleaning_id: id })
 export const eliminarCliente = (id: string) => llamar('delete_client', { p_client_id: id })
+
+export const guardarObservaciones = (rentalId: string, notas: string) =>
+  llamar('update_rental_notes', { p_rental_id: rentalId, p_notes: notas })
+
+export const editarUbicacion = (id: string, address: string, lat: number | null, lng: number | null) =>
+  llamar('update_location', { p_location_id: id, p_address: address, p_lat: lat, p_lng: lng })

@@ -10,8 +10,8 @@ const textos: Record<EstadoPush, string> = {
     'Este navegador no admite notificaciones. En iPhone, instalá la app desde Safari (Compartir → Agregar a pantalla de inicio) y abrila desde el ícono.',
   'sin-clave': 'Falta configurar la clave de notificaciones (VAPID) en la aplicación.',
   bloqueado: 'Las notificaciones están bloqueadas. Activalas en los permisos del navegador o del teléfono para este sitio.',
-  inactivo: 'Recibí avisos a las 8:00 cuando falten 2 días, 1 día o venza un alquiler con baños sin retirar.',
-  activo: 'Notificaciones activadas en este dispositivo. Llegan a las 8:00 (hora de Argentina).'
+  inactivo: 'Recibí avisos a las 7:00 por vencimientos (2 días, 1 día y el mismo día) y por limpiezas (el día anterior y el mismo día).',
+  activo: 'Notificaciones activadas en este dispositivo. Llegan a las 7:00 (hora de Argentina).'
 }
 
 export default function NotificacionesPanel() {

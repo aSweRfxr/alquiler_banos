@@ -27,6 +27,7 @@ export type Alquiler = {
   order_no: number
   cleaning_due: boolean
   next_cleaning: string | null
+  notes: string | null
 }
 export type Cliente = { id: string; full_name: string; phone: string; address_note: string | null; archived: boolean }
 export type Inventario = {

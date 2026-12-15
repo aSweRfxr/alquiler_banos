@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import Sheet from '../../components/Sheet'
+import MapPicker from '../maps/MapPicker'
 import { Icono } from '../../components/Icons'
 import { pill, ui } from '../../components/ui'
 import {
-  actualizarPago, agregarLimpieza, deshacerLimpieza, eliminarLimpieza, editarAlquiler, eliminarPago, listarLimpiezasDe, marcarLimpieza,
+  actualizarPago, agregarLimpieza, editarUbicacion, guardarObservaciones, deshacerLimpieza, eliminarLimpieza, editarAlquiler, eliminarPago, listarLimpiezasDe, marcarLimpieza,
   marcarPagado, registrarPago, registrarRetiro
 } from '../../lib/api'
 import { fecha, hoyISO, mensaje, money, semaforo, sumarDias, textoVence } from '../../lib/format'
-import type { Alquiler, LimpiezaFila } from '../../lib/types'
+import type { Alquiler, LimpiezaFila, Ubicacion } from '../../lib/types'
 
-type Modo = 'ver' | 'pago' | 'editarPago' | 'retiro' | 'editar' | 'limpieza'
+type Modo = 'ver' | 'pago' | 'editarPago' | 'retiro' | 'editar' | 'limpieza' | 'ubicacion'
 
 export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
   a: Alquiler
@@ -24,6 +25,11 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
   const [fechaPago, setFechaPago] = useState(hoyISO())
   const [pagoId, setPagoId] = useState('')
   const [fechaLimp, setFechaLimp] = useState('')
+  const [obs, setObs] = useState(a.notes ?? '')
+  const [mapa, setMapa] = useState(false)
+  const [ubic, setUbic] = useState<{ id: string; address: string; lat: number | null; lng: number | null }>({
+    id: '', address: '', lat: null, lng: null
+  })
   const [cant, setCant] = useState<Record<string, string>>({})
   const [ed, setEd] = useState({
     nombre: a.full_name, tel: a.phone, dom: a.address_note ?? '',
@@ -75,6 +81,11 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
     setModo(m)
   }
 
+  function abrirUbicacion(l: Ubicacion) {
+    setUbic({ id: l.id, address: l.address, lat: l.lat, lng: l.lng })
+    ir('ubicacion')
+  }
+
   function abrirPago(id: string, m: number, f: string) {
     setPagoId(id)
     setMonto(String(m))
@@ -116,6 +127,55 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
         )}
         {volver}
       </Sheet>
+    )
+  }
+
+  if (modo === 'ubicacion') {
+    return (
+      <>
+        <Sheet titulo="Editar ubicación" onClose={onClose}>
+          <label className={ui.etiqueta}>Dirección</label>
+          <input className={ui.campo} placeholder="Calle y número, barrio, referencia…" value={ubic.address}
+            onChange={(e) => setUbic({ ...ubic, address: e.target.value })} />
+          <label className={ui.etiqueta}>Punto GPS</label>
+          <p className="text-sm text-slate-500">
+            {ubic.lat !== null && ubic.lng !== null
+              ? `Punto marcado ✓ (${ubic.lat.toFixed(5)}, ${ubic.lng.toFixed(5)})`
+              : 'Sin punto GPS.'}
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <button className={ui.secundario} onClick={() => setMapa(true)}>
+              {ubic.lat !== null ? 'Cambiar punto' : 'Elegir en el mapa'}
+            </button>
+            <button className={ui.secundario} disabled={ubic.lat === null}
+              onClick={() => setUbic({ ...ubic, lat: null, lng: null })}>
+              Quitar punto
+            </button>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">Si tiene dirección y GPS, la ruta usa siempre el punto GPS.</p>
+          {msg}
+          <button className={ui.primario} disabled={ocupado}
+            onClick={() => {
+              const dir = ubic.address.trim()
+              if (!dir && ubic.lat === null) return setError('Ingresá una dirección o marcá un punto GPS.')
+              void ejecutar(() => editarUbicacion(ubic.id, dir || 'Ubicación en el mapa (GPS)', ubic.lat, ubic.lng))
+            }}>
+            Guardar
+          </button>
+          {volver}
+        </Sheet>
+        {mapa && (
+          <MapPicker
+            inicial={ubic.lat !== null && ubic.lng !== null ? { lat: ubic.lat, lng: ubic.lng } : null}
+            direccion={ubic.address}
+            onClose={() => setMapa(false)}
+            onConfirm={(lat, lng) => {
+              setUbic({ ...ubic, lat, lng })
+              setMapa(false)
+            }}
+          />
+        )}
+      </>
     )
   }
 
@@ -211,11 +271,27 @@ export default function RentalDetail({ a, onClose, onCambio, onNuevo }: {
         <b>Alquiler</b>
         <div className="flex justify-between"><span>Período</span><span>{fecha(a.start_date)} → {fecha(a.end_date)}</span></div>
         {a.locations.map((l) => (
-          <div key={l.id} className="flex justify-between">
-            <span>📍 {l.address}{l.lat !== null ? ' · GPS' : ''}</span>
-            <span>{l.qty_rented - l.qty_picked_up} de {l.qty_rented}</span>
+          <div key={l.id} className="flex items-start justify-between gap-2 border-t border-slate-200 py-2 dark:border-slate-800">
+            <span className="min-w-0 break-words">📍 {l.address}{l.lat !== null ? ' · GPS' : ''}</span>
+            <span className="flex shrink-0 items-center gap-2">
+              {l.qty_rented - l.qty_picked_up} de {l.qty_rented}
+              <button aria-label="Editar ubicación" onClick={() => abrirUbicacion(l)}>
+                <Icono n="editar" className="h-4 w-4 text-slate-500" />
+              </button>
+            </span>
           </div>
         ))}
+      </div>
+
+      <div className={ui.caja}>
+        <b>Observaciones</b>
+        <textarea className={`${ui.campo} mt-2`} rows={3} maxLength={2000} value={obs} onChange={(e) => setObs(e.target.value)}
+          placeholder="Ej.: portón verde, tocar timbre, dejar el baño al fondo…" />
+        {obs.trim() !== (a.notes ?? '').trim() && (
+          <button className={ui.primario} disabled={ocupado} onClick={() => void ejecutar(() => guardarObservaciones(a.id, obs))}>
+            Guardar observaciones
+          </button>
+        )}
       </div>
 
       <div className={ui.caja}>

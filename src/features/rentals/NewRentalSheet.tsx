@@ -3,7 +3,7 @@ import Sheet from '../../components/Sheet'
 import { Icono } from '../../components/Icons'
 import { ui } from '../../components/ui'
 import MapPicker from '../maps/MapPicker'
-import { crearAlquiler, listarClientes } from '../../lib/api'
+import { crearAlquiler, guardarObservaciones, listarClientes } from '../../lib/api'
 import { hoyISO, mensaje, money, sumarDias } from '../../lib/format'
 import type { Cliente } from '../../lib/types'
 
@@ -26,6 +26,7 @@ export default function NewRentalSheet({ disponibles, clienteInicial, onClose, o
   const [filas, setFilas] = useState<Fila[]>([nueva()])
   const [precio, setPrecio] = useState('')
   const [entregado, setEntregado] = useState('0')
+  const [notas, setNotas] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [mapaFila, setMapaFila] = useState<number | null>(null)
@@ -73,7 +74,7 @@ export default function NewRentalSheet({ disponibles, clienteInicial, onClose, o
     if (e < 0 || e > p) return setError('El dinero entregado no puede superar el precio total.')
     setOcupado(true)
     try {
-      await crearAlquiler({
+      const idNuevo = await crearAlquiler({
         clienteId: clienteId || null, nombre, telefono: tel, domicilio: dom, inicio, fin,
         precio: p, entregado: e,
         ubicaciones: filas.map((f) => ({
@@ -83,6 +84,13 @@ export default function NewRentalSheet({ disponibles, clienteInicial, onClose, o
           lng: f.lng
         }))
       })
+      if (notas.trim()) {
+        try {
+          await guardarObservaciones(String(idNuevo), notas)
+        } catch {
+          /* el alquiler ya se creó: las observaciones se pueden cargar después desde la ficha */
+        }
+      }
       await onCreado()
     } catch (err) {
       setError(mensaje(err))
@@ -183,6 +191,10 @@ export default function NewRentalSheet({ disponibles, clienteInicial, onClose, o
             <input className={ui.campo} type="number" inputMode="numeric" value={entregado} onChange={(e) => setEntregado(e.target.value)} />
           </div>
         </div>
+
+        <label className={ui.etiqueta}>Observaciones (opcional)</label>
+        <textarea className={ui.campo} rows={3} maxLength={2000} value={notas} onChange={(e) => setNotas(e.target.value)}
+          placeholder="Ej.: portón verde, tocar timbre, dejar el baño al fondo…" />
 
         <div className={ui.caja}>
           <div className="flex justify-between"><span>Total de baños</span><b>{total}</b></div>

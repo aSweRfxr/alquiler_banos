@@ -20,6 +20,7 @@ export default function RentalCard({ a, onClick }: { a: Alquiler; onClick: () =>
       <p className="text-sm text-slate-500">
         📍 {a.locations.map((l) => `${l.address} (${activo ? l.qty_rented - l.qty_picked_up : l.qty_rented})`).join(' · ')}
       </p>
+      {a.notes && <p className="mt-1 truncate text-sm text-slate-500">Obs: {a.notes}</p>}
       {activo && a.cleaning_due && (
         <p className="mt-1 text-xs font-semibold text-amber-600 dark:text-amber-400">Limpieza pendiente</p>
       )}
