@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import type { Alquiler, Cliente, FilaFacturacion, Inventario, LimpiezaFila, NuevoAlquiler, TareaLimpieza } from './types'
+import type { Alquiler, Cliente, FilaFacturacion, Inventario, LimpiezaDia, LimpiezaFila, NuevoAlquiler, TareaLimpieza } from './types'
 
 async function llamar(nombre: string, args: Record<string, unknown>) {
   const { data, error } = await supabase.rpc(nombre, args)
@@ -107,3 +107,14 @@ export const guardarObservaciones = (rentalId: string, notas: string) =>
 
 export const editarUbicacion = (id: string, address: string, lat: number | null, lng: number | null) =>
   llamar('update_location', { p_location_id: id, p_address: address, p_lat: lat, p_lng: lng })
+
+export async function listarCalendarioLimpiezas(desde: string, hasta: string): Promise<LimpiezaDia[]> {
+  const { data, error } = await supabase
+    .from('cleaning_calendar')
+    .select('*')
+    .gte('due_date', desde)
+    .lte('due_date', hasta)
+    .order('due_date', { ascending: true })
+  if (error) throw new Error(error.message)
+  return (data ?? []) as LimpiezaDia[]
+}

@@ -71,3 +71,16 @@ export type FilaFacturacion = {
   collected: number
   pending: number
 }
+
+export type LimpiezaDia = {
+  cleaning_id: string
+  rental_id: string
+  due_date: string
+  done_on: string | null
+  manual: boolean
+  order_no: number
+  full_name: string
+  phone: string
+  on_site: number
+  locations: { address: string; qty: number }[]
+}
